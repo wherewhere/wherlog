@@ -1,7 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -65,7 +64,7 @@ namespace Wherlog.Pages.ToolsPages
         private static Dictionary<string, string> GetMessage(string json, string id, string type)
         {
             if (string.IsNullOrEmpty(json)) { return []; }
-            JsonElementNode token = JsonDocument.Parse(json).RootElement;
+            JsonElement token = JsonElement.Parse(json);
             Dictionary<string, string> message;
             switch (type)
             {
@@ -165,370 +164,374 @@ namespace Wherlog.Pages.ToolsPages
             }
         }
 
-        private static Dictionary<string, string> GetVideoMessage(string id, JsonElementNode token)
+        private static Dictionary<string, string> GetVideoMessage(string id, JsonElement token)
         {
             const string type = "video";
-            if (token != null)
+            long? code = token["code"]?.GetInt64();
+            switch (code)
             {
-                long? code = token["code"]?.GetInt64();
-                switch (code)
-                {
-                    case 0 when token["data"] is JsonElementNode data:
-                        Dictionary<string, string> message = [];
-                        message["vid"] = data["bvid"]?.GetString();
-                        message["type"] = type;
-                        message["title"] = data["title"]?.GetString();
-                        message["author"] = data["owner"]?["name"]?.GetString();
-                        message["cover"] = data["pic"]?.GetString();
-                        message["duration"] = FormatSecondsToTime(data["duration"]?.GetInt64());
-                        if (data["stat"] is JsonElementNode stat)
-                        {
-                            message["views"] = FormatLargeNumber(stat["view"]?.GetInt64());
-                            message["danmakus"] = FormatLargeNumber(stat["danmaku"]?.GetInt64());
-                            message["comments"] = FormatLargeNumber(stat["reply"]?.GetInt64());
-                            message["favorites"] = FormatLargeNumber(stat["favorite"]?.GetInt64());
-                            message["coins"] = FormatLargeNumber(stat["coin"]?.GetInt64());
-                            message["likes"] = FormatLargeNumber(stat["like"]?.GetInt64());
-                        }
-                        return message;
+                case 0 when token["data"] is JsonElement data:
+                    Dictionary<string, string> message = new()
+                    {
+                        { "vid", data["bvid"]?.GetString() },
+                        { "type", type },
+                        { "title", data["title"]?.GetString() },
+                        { "author", data["owner"]?["name"]?.GetString() },
+                        { "cover", data["pic"]?.GetString() },
+                        { "duration", FormatSecondsToTime(data["duration"]?.GetInt64()) }
+                    };
+                    if (data["stat"] is JsonElement stat)
+                    {
+                        message["views"] = FormatLargeNumber(stat["view"]?.GetInt64());
+                        message["danmakus"] = FormatLargeNumber(stat["danmaku"]?.GetInt64());
+                        message["comments"] = FormatLargeNumber(stat["reply"]?.GetInt64());
+                        message["favorites"] = FormatLargeNumber(stat["favorite"]?.GetInt64());
+                        message["coins"] = FormatLargeNumber(stat["coin"]?.GetInt64());
+                        message["likes"] = FormatLargeNumber(stat["like"]?.GetInt64());
+                    }
+                    return message;
 
-                    case 0:
-                        Console.WriteLine($"Failed to get bilibili {type} {id}");
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", "出错了！" }
-                        };
+                case 0:
+                    Console.WriteLine($"Failed to get bilibili {type} {id}");
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", "出错了！" }
+                    };
 
-                    case -403:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"权限不足！{code}" }
-                        };
+                case -403:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"权限不足！{code}" }
+                    };
 
-                    case -404:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"视频不存在！{code}" }
-                        };
+                case -404:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"视频不存在！{code}" }
+                    };
 
-                    case 0xF232:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"稿件不可见！{code}" }
-                        };
+                case 0xF232:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"稿件不可见！{code}" }
+                    };
 
-                    case 0xF234:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"稿件审核中！{code}" }
-                        };
+                case 0xF234:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"稿件审核中！{code}" }
+                    };
 
-                    case -400:
-                    default:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"出错了！{code}" }
-                        };
-                }
-
-                void Warn(long? code, string message)
-                {
-                    Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
-                }
+                case -400:
+                default:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"出错了！{code}" }
+                    };
             }
-            return null;
+
+            void Warn(long? code, string message)
+            {
+                Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
+            }
         }
 
-        private static Dictionary<string, string> GetArticleMessage(string id, JsonElementNode token)
+        private static Dictionary<string, string> GetArticleMessage(string id, JsonElement token)
         {
             const string type = "article";
-            if (token != null)
+            long? code = token["code"]?.GetInt64();
+            switch (code)
             {
-                long? code = token["code"]?.GetInt64();
-                switch (code)
-                {
-                    case 0 when token["data"] is JsonElementNode data:
-                        Dictionary<string, string> message = [];
-                        message["vid"] = id?.StartsWith("cv", StringComparison.OrdinalIgnoreCase) == true ? id[2..] : id;
-                        message["type"] = type;
-                        message["title"] = data["title"]?.GetString();
-                        message["author"] = data["author_name"]?.GetString();
-                        message["cover"] = data["banner_url"]?.GetString();
-                        if (data["stats"] is JsonElementNode stats)
-                        {
-                            message["views"] = FormatLargeNumber(stats["view"]?.GetInt64());
-                            message["comments"] = FormatLargeNumber(stats["reply"]?.GetInt64());
-                            message["favorites"] = FormatLargeNumber(stats["favorite"]?.GetInt64());
-                            message["coins"] = FormatLargeNumber(stats["coin"]?.GetInt64());
-                            message["likes"] = FormatLargeNumber(stats["like"]?.GetInt64());
-                        }
-                        return message;
+                case 0 when token["data"] is JsonElement data:
+                    Dictionary<string, string> message = new()
+                    {
+                        { "vid", id?.StartsWith("cv", StringComparison.OrdinalIgnoreCase) == true ? id[2..] : id },
+                        { "type", type },
+                        { "title", data["title"]?.GetString() },
+                        { "author", data["author_name"]?.GetString() },
+                        { "cover", data["banner_url"]?.GetString() }
+                    };
+                    if (data["stats"] is JsonElement stats)
+                    {
+                        message["views"] = FormatLargeNumber(stats["view"]?.GetInt64());
+                        message["comments"] = FormatLargeNumber(stats["reply"]?.GetInt64());
+                        message["favorites"] = FormatLargeNumber(stats["favorite"]?.GetInt64());
+                        message["coins"] = FormatLargeNumber(stats["coin"]?.GetInt64());
+                        message["likes"] = FormatLargeNumber(stats["like"]?.GetInt64());
+                    }
+                    return message;
 
-                    case 0:
-                        Console.WriteLine($"Failed to get bilibili {type} {id}");
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", "出错了！" }
-                        };
+                case 0:
+                    Console.WriteLine($"Failed to get bilibili {type} {id}");
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", "出错了！" }
+                    };
 
-                    case -404:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"专栏不存在！{code}" }
-                        };
+                case -404:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"专栏不存在！{code}" }
+                    };
 
-                    case -400:
-                    default:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"出错了！{code}" }
-                        };
-                }
-
-                void Warn(long? code, string message)
-                {
-                    Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
-                }
+                case -400:
+                default:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"出错了！{code}" }
+                    };
             }
-            return null;
+
+            void Warn(long? code, string message)
+            {
+                Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
+            }
         }
 
-        private static Dictionary<string, string> GetUserMessage(string id, JsonElementNode token)
+        private static Dictionary<string, string> GetUserMessage(string id, JsonElement token)
         {
             const string type = "user";
-            if (token != null)
+            long? code = token["code"]?.GetInt64();
+            switch (code)
             {
-                long? code = token["code"]?.GetInt64();
-                switch (code)
-                {
-                    case 0 when token["data"] is JsonElementNode data
-                             && data["card"] is JsonElementNode card:
-                        Dictionary<string, string> message = [];
-                        message["vid"] = card["mid"]?.GetString();
-                        message["type"] = type;
-                        message["title"] = $"{card["name"]}\n{card["sign"]}";
-                        message["author"] = card["name"]?.GetString();
-                        message["cover"] = card["face"]?.GetString();
-                        message["views"] = FormatLargeNumber(card["fans"]?.GetInt64());
-                        message["likes"] = FormatLargeNumber(data["like_num"]?.GetInt64());
-                        return message;
+                case 0 when token["data"] is JsonElement data
+                         && data["card"] is JsonElement card:
+                    Dictionary<string, string> message = new()
+                    {
+                        { "vid", card["mid"]?.GetString() },
+                        { "type", type },
+                        { "title", $"{card["name"]}\n{card["sign"]}" },
+                        { "author", card["name"]?.GetString() },
+                        { "cover", card["face"]?.GetString() },
+                        { "views", FormatLargeNumber(card["fans"]?.GetInt64()) },
+                        { "likes", FormatLargeNumber(data["like_num"]?.GetInt64()) }
+                    };
+                    return message;
 
-                    case 0:
-                        Console.WriteLine($"Failed to get bilibili {type} {id}");
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", "出错了！" }
-                        };
+                case 0:
+                    Console.WriteLine($"Failed to get bilibili {type} {id}");
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", "出错了！" }
+                    };
 
-                    case -400:
-                    default:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"出错了！{code}" }
-                        };
-                }
-
-                void Warn(long? code, string message)
-                {
-                    Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
-                }
+                case -400:
+                default:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"出错了！{code}" }
+                    };
             }
-            return null;
+
+            void Warn(long? code, string message)
+            {
+                Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
+            }
         }
 
-        private static Dictionary<string, string> GetLiveMessage(string id, JsonElementNode token)
+        private static Dictionary<string, string> GetLiveMessage(string id, JsonElement token)
         {
             const string type = "live";
-            if (token != null)
+            long? code = token["code"]?.GetInt64();
+            switch (code)
             {
-                long? code = token["code"]?.GetInt64();
-                switch (code)
-                {
-                    case 0 when token["data"] is JsonElementNode data:
-                        Dictionary<string, string> message = [];
-                        message["vid"] = data["room_id"]?.GetInt64().ToString();
-                        message["type"] = type;
-                        message["title"] = data["title"]?.GetString();
-                        message["cover"] = data["user_cover"]?.GetString();
-                        message["views"] = FormatLargeNumber(data["online"]?.GetInt64());
-                        return message;
+                case 0 when token["data"] is JsonElement data:
+                    Dictionary<string, string> message = new()
+                    {
+                        { "vid", data["room_id"]?.GetInt64().ToString() },
+                        { "type", type },
+                        { "title", data["title"]?.GetString() },
+                        { "cover", data["user_cover"]?.GetString() },
+                        { "views", FormatLargeNumber(data["online"]?.GetInt64()) }
+                    };
+                    return message;
 
-                    case 0:
-                        Console.WriteLine($"Failed to get bilibili {type} {id}");
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", "出错了！" }
-                        };
+                case 0:
+                    Console.WriteLine($"Failed to get bilibili {type} {id}");
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", "出错了！" }
+                    };
 
-                    case 1:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"房间不存在！{code}" }
-                        };
+                case 1:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"房间不存在！{code}" }
+                    };
 
-                    default:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"出错了！{code}" }
-                        };
-                }
-
-                void Warn(long? code, string message)
-                {
-                    Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
-                }
+                default:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"出错了！{code}" }
+                    };
             }
-            return null;
+
+            void Warn(long? code, string message)
+            {
+                Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
+            }
         }
 
-        private static Dictionary<string, string> GetBangumiMessage(string id, JsonElementNode token)
+        private static Dictionary<string, string> GetBangumiMessage(string id, JsonElement token)
         {
             const string type = "bangumi";
-            if (token != null)
+            long? code = token["code"]?.GetInt64();
+            switch (code)
             {
-                long? code = token["code"]?.GetInt64();
-                switch (code)
-                {
-                    case 0 when (token["result"]?["media"]) is JsonElementNode media:
-                        Dictionary<string, string> message = [];
-                        message["vid"] = media["media_id"]?.GetInt64().ToString();
-                        message["type"] = type;
-                        message["title"] = media["title"]?.GetString();
-                        message["author"] = media["type_name"]?.GetString();
-                        message["cover"] = media["horizontal_picture"]?.GetString();
-                        message["favorites"] = FormatLargeNumber(media["rating"]?["score"]?.GetInt64());
-                        return message;
+                case 0 when (token["result"]?["media"]) is JsonElement media:
+                    Dictionary<string, string> message = new()
+                    {
+                        { "vid", media["media_id"]?.GetInt64().ToString() },
+                        { "type", type },
+                        { "title", media["title"]?.GetString() },
+                        { "author", media["type_name"]?.GetString() },
+                        { "cover", media["horizontal_picture"]?.GetString() },
+                        { "favorites", FormatLargeNumber(media["rating"]?["score"]?.GetInt64()) }
+                    };
+                    return message;
 
-                    case 0:
-                        Console.WriteLine($"Failed to get bilibili {type} {id}");
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", "出错了！" }
-                        };
+                case 0:
+                    Console.WriteLine($"Failed to get bilibili {type} {id}");
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", "出错了！" }
+                    };
 
-                    case -404:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"番剧不存在！{code}" }
-                        };
+                case -404:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"番剧不存在！{code}" }
+                    };
 
-                    case -400:
-                    default:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"出错了！{code}" }
-                        };
-                }
-
-                void Warn(long? code, string message)
-                {
-                    Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
-                }
+                case -400:
+                default:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"出错了！{code}" }
+                    };
             }
-            return null;
+
+            void Warn(long? code, string message)
+            {
+                Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
+            }
         }
 
-        private static Dictionary<string, string> GetAudioMessage(string id, JsonElementNode token)
+        private static Dictionary<string, string> GetAudioMessage(string id, JsonElement token)
         {
             const string type = "audio";
-            if (token != null)
+            long? code = token["code"]?.GetInt64();
+            switch (code)
             {
-                long? code = token["code"]?.GetInt64();
-                switch (code)
-                {
-                    case 0 when token["data"] is JsonElementNode data:
-                        Dictionary<string, string> message = [];
-                        message["vid"] = data["id"]?.GetInt64().ToString();
-                        message["type"] = type;
-                        message["title"] = data["title"]?.GetString();
-                        message["author"] = data["author"]?.GetString();
-                        message["cover"] = data["cover"]?.GetString();
-                        message["duration"] = FormatSecondsToTime(data["duration"]?.GetInt64());
-                        if (data["statistic"] is JsonElementNode statistic)
-                        {
-                            message["views"] = FormatLargeNumber(statistic["play"]?.GetInt64());
-                            message["comments"] = FormatLargeNumber(statistic["comment"]?.GetInt64());
-                            message["favorites"] = FormatLargeNumber(statistic["collect"]?.GetInt64());
-                        }
-                        message["coins"] = FormatLargeNumber(data["coin_num"]?.GetInt64());
-                        return message;
+                case 0 when token["data"] is JsonElement data:
+                    Dictionary<string, string> message = new()
+                    {
+                        { "vid", data["id"]?.GetInt64().ToString() },
+                        { "type", type },
+                        { "title", data["title"]?.GetString() },
+                        { "author", data["author"]?.GetString() },
+                        { "cover", data["cover"]?.GetString() },
+                        { "duration", FormatSecondsToTime(data["duration"]?.GetInt64()) },
+                        { "coins", FormatLargeNumber(data["coin_num"]?.GetInt64()) }
+                    };
+                    if (data["statistic"] is JsonElement statistic)
+                    {
+                        message["views"] = FormatLargeNumber(statistic["play"]?.GetInt64());
+                        message["comments"] = FormatLargeNumber(statistic["comment"]?.GetInt64());
+                        message["favorites"] = FormatLargeNumber(statistic["collect"]?.GetInt64());
+                    }
+                    return message;
 
-                    case 0:
-                        Console.WriteLine($"Failed to get bilibili {type} {id}");
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", "出错了！" }
-                        };
+                case 0:
+                    Console.WriteLine($"Failed to get bilibili {type} {id}");
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", "出错了！" }
+                    };
 
-                    default:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"出错了！{code}" }
-                        };
-                }
-
-                void Warn(long? code, string message)
-                {
-                    Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
-                }
+                default:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"出错了！{code}" }
+                    };
             }
-            return null;
+
+            void Warn(long? code, string message)
+            {
+                Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
+            }
         }
 
-        private static Dictionary<string, string> GetDynamicMessage(string id, JsonElementNode token)
+        private static Dictionary<string, string> GetDynamicMessage(string id, JsonElement token)
         {
             const string type = "dynamic";
-            if (token != null)
+            long? code = token["code"]?.GetInt64();
+            switch (code)
             {
-                long? code = token["code"]?.GetInt64();
-                switch (code)
-                {
-                    case 0 when (token["data"]?["card"]) is JsonElementNode data:
-                        Dictionary<string, string> message = [];
-                        if (data["desc"] is JsonElementNode desc)
+                case 0 when (token["data"]?["card"]) is JsonElement data:
+                    Dictionary<string, string> message = [];
+                    if (data["desc"] is JsonElement desc)
+                    {
+                        message["vid"] = desc["dynamic_id"]?.GetInt64().ToString();
+                        message["author"] = desc["user_profile"]?["info"]?["uname"]?.GetString();
+                        message["views"] = FormatLargeNumber(desc["view"]?.GetInt64());
+                        message["comments"] = FormatLargeNumber(desc["comment"]?.GetInt64());
+                        message["likes"] = FormatLargeNumber(desc["like"]?.GetInt64());
+                        long? _type = desc["type"]?.GetInt64();
+                        if (_type is 1 or 4 or 2 or 8 or 64)
                         {
-                            message["vid"] = desc["dynamic_id"]?.GetInt64().ToString();
-                            message["author"] = desc["user_profile"]?["info"]?["uname"]?.GetString();
-                            message["views"] = FormatLargeNumber(desc["view"]?.GetInt64());
-                            message["comments"] = FormatLargeNumber(desc["comment"]?.GetInt64());
-                            message["likes"] = FormatLargeNumber(desc["like"]?.GetInt64());
-                            long? _type = desc["type"]?.GetInt64();
-                            JsonElementNode card =
-                                _type is 1 or 4 or 2 or 8 or 64
-                                ? JsonDocument.Parse(data["card"]?.GetString()).RootElement
-                                : null;
+                            JsonElement card =JsonElement.Parse(data["card"]?.GetString());
                             switch (_type)
                             {
                                 case 1:
@@ -548,148 +551,152 @@ namespace Wherlog.Pages.ToolsPages
                                     message["title"] = card["title"]?.GetString();
                                     message["cover"] = card["image_urls"]?.FirstOrDefault()?.GetString();
                                     break;
-                                default:
-                                    message["title"] = $"{desc["user_profile"]?["info"]?["uname"]?.GetString()} 的动态";
-                                    message["cover"] = desc["user_profile"]?["info"]?["face"]?.GetString();
-                                    break;
                             }
                         }
-                        return message;
+                        else
+                        {
+                            message["title"] = $"{desc["user_profile"]?["info"]?["uname"]?.GetString()} 的动态";
+                            message["cover"] = desc["user_profile"]?["info"]?["face"]?.GetString();
+                        }
+                    }
+                    return message;
 
-                    case 0:
-                        Console.WriteLine($"Failed to get bilibili {type} {id}");
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", "出错了！" }
-                        };
+                case 0:
+                    Console.WriteLine($"Failed to get bilibili {type} {id}");
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", "出错了！" }
+                    };
 
-                    default:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"出错了！{code}" }
-                        };
-                }
-
-                void Warn(long? code, string message)
-                {
-                    Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
-                }
+                default:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"出错了！{code}" }
+                    };
             }
-            return null;
+
+            void Warn(long? code, string message)
+            {
+                Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
+            }
         }
 
-        private static Dictionary<string, string> GetFavoriteMessage(string id, JsonElementNode token)
+        private static Dictionary<string, string> GetFavoriteMessage(string id, JsonElement token)
         {
             const string type = "favorite";
-            if (token != null)
+            long? code = token["code"]?.GetInt64();
+            switch (code)
             {
-                long? code = token["code"]?.GetInt64();
-                switch (code)
-                {
-                    case 0 when token["data"] is JsonElementNode data:
-                        Dictionary<string, string> message = [];
-                        message["vid"] = data["id"]?.GetInt64().ToString();
-                        message["type"] = type;
-                        message["title"] = data["title"]?.GetString();
-                        message["author"] = data["upper"]?["name"]?.GetString();
-                        message["cover"] = data["cover"]?.GetString();
-                        if (data["cnt_info"] is JsonElementNode cnt_info)
-                        {
-                            message["views"] = FormatLargeNumber(cnt_info["play"]?.GetInt64());
-                            message["favorites"] = FormatLargeNumber(cnt_info["collect"]?.GetInt64());
-                        }
-                        return message;
+                case 0 when token["data"] is JsonElement data:
+                    Dictionary<string, string> message = new()
+                    {
+                        { "vid", data["id"]?.GetInt64().ToString() },
+                        { "type", type },
+                        { "title", data["title"]?.GetString() },
+                        { "author", data["upper"]?["name"]?.GetString() },
+                        { "cover", data["cover"]?.GetString() }
+                    };
+                    if (data["cnt_info"] is JsonElement cnt_info)
+                    {
+                        message["views"] = FormatLargeNumber(cnt_info["play"]?.GetInt64());
+                        message["favorites"] = FormatLargeNumber(cnt_info["collect"]?.GetInt64());
+                    }
+                    return message;
 
-                    case 0:
-                        Console.WriteLine($"Failed to get bilibili {type} {id}");
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", "出错了！" }
-                        };
+                case 0:
+                    Console.WriteLine($"Failed to get bilibili {type} {id}");
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", "出错了！" }
+                    };
 
-                    case -403:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"权限不足！{code}" }
-                        };
+                case -403:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"权限不足！{code}" }
+                    };
 
-                    case -400:
-                    default:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"出错了！{code}" }
-                        };
-                }
-
-                void Warn(long? code, string message)
-                {
-                    Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
-                }
+                case -400:
+                default:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"出错了！{code}" }
+                    };
             }
-            return null;
+
+            void Warn(long? code, string message)
+            {
+                Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
+            }
         }
 
-        private static Dictionary<string, string> GetAlbumMessage(string id, JsonElementNode token)
+        private static Dictionary<string, string> GetAlbumMessage(string id, JsonElement token)
         {
             const string type = "album";
-            if (token != null)
+            long? code = token["code"]?.GetInt64();
+            switch (code)
             {
-                long? code = token["code"]?.GetInt64();
-                switch (code)
-                {
-                    case 0 when token["data"] is JsonElementNode data
-                             && data["item"] is JsonElementNode item:
-                        Dictionary<string, string> message = [];
-                        message["vid"] = item["doc_id"]?.GetInt64().ToString();
-                        message["type"] = type;
-                        message["title"] = item["title"]?.GetString();
-                        message["author"] = data["user"]?["name"]?.GetString();
-                        message["cover"] = item["pictures"]?.FirstOrDefault()?["img_src"]?.GetString();
-                        message["views"] = FormatLargeNumber(item["view_count"]?.GetInt64());
-                        message["comments"] = FormatLargeNumber(item["comment_count"]?.GetInt64());
-                        message["favorites"] = FormatLargeNumber(item["collect_count"]?.GetInt64());
-                        message["likes"] = FormatLargeNumber(item["like_count"]?.GetInt64());
-                        return message;
+                case 0 when token["data"] is JsonElement data
+                         && data["item"] is JsonElement item:
+                    Dictionary<string, string> message = new()
+                    {
+                        { "vid", item["doc_id"]?.GetInt64().ToString() },
+                        { "type", type },
+                        { "title", item["title"]?.GetString() },
+                        { "author", data["user"]?["name"]?.GetString() },
+                        { "cover", item["pictures"]?.FirstOrDefault()?["img_src"]?.GetString() },
+                        { "views", FormatLargeNumber(item["view_count"]?.GetInt64()) },
+                        { "comments", FormatLargeNumber(item["comment_count"]?.GetInt64()) },
+                        { "favorites", FormatLargeNumber(item["collect_count"]?.GetInt64()) },
+                        { "likes", FormatLargeNumber(item["like_count"]?.GetInt64()) }
+                    };
+                    return message;
 
-                    case 0:
-                        Console.WriteLine($"Failed to get bilibili {type} {id}");
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", "出错了！" }
-                        };
+                case 0:
+                    Console.WriteLine($"Failed to get bilibili {type} {id}");
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", "出错了！" }
+                    };
 
-                    case 110001:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"相册不存在！{code}" }
-                        };
+                case 110001:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"相册不存在！{code}" }
+                    };
 
-                    default:
-                        Warn(code, token["message"]?.GetString());
-                        return new Dictionary<string, string> {
-                            { "vid", id },
-                            { "type", type },
-                            { "title", $"出错了！{code}" }
-                        };
-                }
-
-                void Warn(long? code, string message)
-                {
-                    Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
-                }
+                default:
+                    Warn(code, token["message"]?.GetString());
+                    return new Dictionary<string, string>
+                    {
+                        { "vid", id },
+                        { "type", type },
+                        { "title", $"出错了！{code}" }
+                    };
             }
-            return null;
+
+            void Warn(long? code, string message)
+            {
+                Console.WriteLine($"Failed to get bilibili {type} {id}: {{ code: {code}, message: {message} }}");
+            }
         }
 
         private static string CreateElement(string imageProxy, string infoTypes, Dictionary<string, string> attributes, string theme)
@@ -810,27 +817,6 @@ namespace Wherlog.Pages.ToolsPages
                 // the client disconnected. This is not an error.
                 Logger.LogInformation(ex, "JSRuntime has already disconnected. {message} (0x{hResult:X})", ex.GetMessage(), ex.HResult);
             }
-        }
-
-        private sealed class JsonElementNode(in JsonElement element) : IEnumerable<JsonElementNode>
-        {
-            private readonly JsonElement element = element;
-
-            public JsonElementNode this[string value] => element.TryGetProperty(value, out JsonElement property) == true ? property : null;
-
-            public string GetString() => element.GetString();
-
-            public long? GetInt64() => element.TryGetInt64(out long value) ? value : null;
-
-            public override string ToString() => element.ToString();
-
-            public IEnumerator<JsonElementNode> GetEnumerator() => element.EnumerateArray().Select<JsonElement, JsonElementNode>(x => x).GetEnumerator();
-
-            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-
-            public static implicit operator JsonElementNode(in JsonElement element) => new(element);
-
-            public static implicit operator JsonElement(JsonElementNode node) => node.element;
         }
     }
 }

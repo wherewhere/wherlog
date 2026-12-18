@@ -22,9 +22,9 @@
 
   <ItemGroup>
     <PackageReference Include="Markdig" Version="1.6.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="11.0.0" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.Extensions.Localization" Version="11.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.1" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="11.0.1" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Localization" Version="11.0.1" />
     <PackageReference Include="Microsoft.FluentUI.AspNetCore.Components.Icons" Version="4.14.5" IsImplicitlyDefined="true" />
     <PackageReference Include="Microsoft.Web.LibraryManager.Build" Version="3.0.114" PrivateAssets="all" />
   </ItemGroup>
@@ -46,11 +46,7 @@
         <DestinationFileName>$([System.IO.Path]::GetFileName('%(LocalFile)'))</DestinationFileName>
       </MissingDownloadItem>
     </ItemGroup>
-    <DownloadFile
-      SourceUrl="%(MissingDownloadItem.Identity)"
-      DestinationFolder="%(MissingDownloadItem.DestinationFolder)"
-      DestinationFileName="%(MissingDownloadItem.DestinationFileName)"
-      Condition="'@(MissingDownloadItem)' != ''" />
+    <DownloadFile SourceUrl="%(MissingDownloadItem.Identity)" DestinationFolder="%(MissingDownloadItem.DestinationFolder)" DestinationFileName="%(MissingDownloadItem.DestinationFileName)" Condition="'@(MissingDownloadItem)' != ''" />
   </Target>
 
 </Project>
